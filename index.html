@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Для тебя</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+/* Общие стили */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+body {
+    height: 100vh;
+    background: radial-gradient(circle at top, #6b0f1a, #0b0002);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+canvas {
+    position: absolute;
+    inset: 0;
+}
+
+/* Контейнер */
+.container {
+    text-align: center;
+    z-index: 2;
+    padding: 20px;
+}
+
+/* ИМЯ */
+.name {
+    font-size: 96px;
+    color: #f8f9ff;
+    letter-spacing: 8px;
+    cursor: pointer;
+    animation: breathe 4s infinite;
+    text-shadow:
+        0 0 30px  #0a1a4f,
+        0 0 70px  #0a1a4f,
+        0 0 140px #07133a,
+        0 0 260px #02071a;
+}
+
+/* ТЕКСТ */
+.confession {
+    margin-top: 25px;
+    font-size: 52px;
+    color: white;
+    opacity: 0;
+    transition: 1.2s ease;
+    text-shadow:
+        0 0 30px #0a1a4f,
+        0 0 90px #07133a;
+}
+
+.confession.show {
+    opacity: 1;
+}
+
+/* PLAY кнопка */
+.play-btn {
+    margin: 35px auto 0;
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: #1DB954;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow:
+        0 0 20px rgba(29,185,84,0.7),
+        0 0 60px rgba(29,185,84,0.9);
+    transition: 0.4s;
+}
+
+.play-btn:hover {
+    transform: scale(1.15);
+    box-shadow:
+        0 0 40px rgba(29,185,84,1),
+        0 0 100px rgba(29,185,84,1);
+}
+
+/* Треугольник */
+.play-btn::before {
+    content: "";
+    margin-left: 6px;
+    width: 0;
+    height: 0;
+    border-top: 16px solid transparent;
+    border-bottom: 16px solid transparent;
+    border-left: 26px solid white;
+}
+
+/* Сердечки */
+.heart {
+    position: absolute;
+    color: #ff9bbf;
+    animation: heartFloat linear infinite;
+}
+
+@keyframes heartFloat {
+    from {
+        transform: translateY(100vh) scale(0.5);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(-10vh) scale(1.4);
+        opacity: 1;
+    }
+}
+
+@keyframes breathe {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+}
+
+/* --- АДАПТИВНОСТЬ --- */
+@media (max-width: 768px) {
+    .name {
+        font-size: 60px;
+        letter-spacing: 4px;
+    }
+    .confession {
+        font-size: 36px;
+        margin-top: 15px;
+    }
+    .play-btn {
+        width: 70px;
+        height: 70px;
+    }
+    .play-btn::before {
+        border-top: 12px solid transparent;
+        border-bottom: 12px solid transparent;
+        border-left: 20px solid white;
+        margin-left: 4px;
+    }
+}
+
+@media (max-width: 480px) {
+    .name {
+        font-size: 40px;
+        letter-spacing: 2px;
+    }
+    .confession {
+        font-size: 24px;
+        margin-top: 10px;
+    }
+    .play-btn {
+        width: 60px;
+        height: 60px;
+    }
+    .play-btn::before {
+        border-top: 10px solid transparent;
+        border-bottom: 10px solid transparent;
+        border-left: 16px solid white;
+        margin-left: 3px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="visualizer"></canvas>
+
+<div class="container">
+    <div class="name" id="name">САМИЯ</div>
+    <div class="confession" id="confession">Пей урбеч сколько хочешь тебе можно 💙</div>
+    <div class="play-btn" id="playBtn"></div>
+</div>
+
+<audio id="audio" src="./Billie Eilish WILDFLOWER (Official Lyric Video).m4a" preload="auto"></audio>
+
+<script>
+const nameEl = document.getElementById('name');
+const confession = document.getElementById('confession');
+const playBtn = document.getElementById('playBtn');
+const audio = document.getElementById('audio');
+
+const canvas = document.getElementById('visualizer');
+const ctx = canvas.getContext('2d');
+
+let audioCtx, analyser, dataArray;
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// Имя → показать текст
+nameEl.addEventListener('click', () => {
+    confession.classList.add('show');
+});
+
+// Play кнопка
+playBtn.addEventListener('click', () => {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaElementSource(audio);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = window.innerWidth < 768 ? 128 : 256;
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+        draw();
+    }
+    audio.play().catch(() => {
+        alert("Нажмите ещё раз для воспроизведения музыки");
+    });
+});
+
+// Визуализация
+function draw() {
+    requestAnimationFrame(draw);
+    analyser.getByteFrequencyData(dataArray);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const barWidth = canvas.width / dataArray.length;
+    let x = 0;
+
+    dataArray.forEach(v => {
+        const h = v * 1.2;
+        ctx.fillStyle = `rgb(10, 26, ${v + 80})`;
+        ctx.shadowColor = '#0a1a4f';
+        ctx.shadowBlur = 25;
+        ctx.fillRect(x, canvas.height - h - 80, barWidth - 2, h);
+        x += barWidth;
+    });
+}
+
+// Сердечки
+setInterval(() => {
+    const h = document.createElement('div');
+    h.className = 'heart';
+    h.textContent = '❤';
+    const size = window.innerWidth < 480 ? 16 : window.innerWidth < 768 ? 18 : 22;
+    h.style.fontSize = size + 'px';
+    h.style.left = Math.random() * 100 + 'vw';
+    h.style.animationDuration = (4 + Math.random() * 4) + 's';
+    document.body.appendChild(h);
+    setTimeout(() => h.remove(), 8000);
+}, window.innerWidth < 768 ? 600 : 300);
+</script>
+
+</body>
+</html>
